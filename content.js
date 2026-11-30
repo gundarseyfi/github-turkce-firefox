@@ -13,27 +13,44 @@ function translateAttribute(el,name){const value=el.getAttribute(name);if(!value
 function route(){const parts=location.pathname.split('/').filter(Boolean);return parts.length===2?'repo':parts[2]==='actions'?'actions':'';}
 let enabled=true,pending=false;
 function scan(){pending=false;for(const node of originals.keys())if(!node.isConnected)originals.delete(node);if(!enabled)return;
-for(const el of document.querySelectorAll(targets+(route()==='repo'?', '+repoTargets+', '+repoExtra:route()==='actions'?', '+actionTargets:''))){if(el.closest(excluded))continue;const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let node;while((node=walker.nextNode())){if(node.parentElement.closest(excluded))continue;const value=node.nodeValue,key=value.trim();if(originals.get(node)?.translated===value)continue;const tr=translate(key);if(tr && tr!==key && (route()!=='actions'||el.matches(targets)||actionLabels.has(key)||/^\d+ workflow runs?$|^Auto-refresh:/.test(key))){const translated=value.replace(key,tr);originals.set(node,{original:value,translated});node.nodeValue=translated;}}}}
+for(const el of document.querySelectorAll(targets+(route()==='repo'?', '+repoTargets+', '+repoExtra:route()==='actions'?', '+actionTargets:''))){if(el.closest(excluded))continue;const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let node;while((node=walker.nextNode())){if(node.parentElement.closest(excluded))continue;const value=node.nodeValue,key=value.trim();if(originals.get(node)?.translated===value)continue;const tr=el.closest('a[href$="/branches"]')&&key==='Branches'?'dal':el.closest('a[href$="/tags"]')&&key==='Tags'?'etiket':translate(key);if(tr && tr!==key && (route()!=='actions'||el.matches(targets)||actionLabels.has(key)||['Type','to search'].includes(key)||/^\d+ workflow runs?$|^Auto-refresh:/.test(key))){const translated=value.replace(key,tr);originals.set(node,{original:value,translated});node.nodeValue=translated;}}}}
 const safeRepoText=new Set(['No description, website, or topics provided.','No releases published','No packages published','last week','Readme']);
 const safeActionText=new Set(['All jobs','Run details','Usage','Workflow file','Lockfile','Total duration','Annotations','Show more','Produced during runtime','Name','Size','Digest','Summary','Status','Success','Failure','Artifacts','workflow runs','workflow run','warning','warnings']);
 function scanExtra(){
  if(!enabled||!route())return;
- const root=document.querySelector('main')||document.querySelector('[role="main"]')||document.body;
+ const root=document.body;
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
  while((node=walker.nextNode())){
- const el=node.parentElement;if(!el||el.closest(excluded)||el.closest('script,style,svg,[class*="log"],[class*="Log"],[class*="annotation-message"]'))continue;
+ const el=node.parentElement;if(!el||el.closest(excluded)||el.closest('script,style,svg,[class*="annotation-message"],[data-testid="job-log"],[data-testid="log-line"],[role="log"]'))continue;
  const value=node.nodeValue,key=value.trim();if(originals.get(node)?.translated===value)continue;
  const action=route()==='actions';
+ const detail=action&&/\/actions\/runs\/\d+\/?$/.test(location.pathname);
  const link=el.closest('a');
- if(link && !/\/(usage|workflow|lockfile|activity|releases|packages)(\/|$)/.test(link.pathname||'') && !link.matches('[href*="#summary"],[href$="/actions"]') && !(key==='Summary'&&link.pathname===location.pathname))continue;
+ if(link && !(detail&&['Summary','Usage','Workflow file','Lockfile'].includes(key)) && !/\/(usage|workflow|lockfile|activity|releases|packages)(\/|$)/.test(link.pathname||'') && !link.matches('[href*="#summary"],[href$="/actions"]') && !(key==='Summary'&&link.pathname===location.pathname))continue;
  const temporal=el.closest('relative-time,time-ago,time,[class*="Timestamp"]')||(!link&&/^(?:Today at \d|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d+,|\d+ days? ago|\d+m \d+s$)/.test(key));
- const allowed=action?(safeActionText.has(key)||/^\d+ (?:workflow runs?|warnings?)$|^Triggered via push \d+ hours? ago$/.test(key)||temporal):(safeRepoText.has(key)||temporal);
+ const allowed=action?((safeActionText.has(key)&&(detail||['workflow runs','workflow run'].includes(key)))||/^\d+ (?:workflow runs?|warnings?)$|^Triggered via push \d+ hours? ago$/.test(key)||temporal):(safeRepoText.has(key)||temporal);
  if(!allowed)continue;
  const tr=translate(key);if(!tr||tr===key)continue;const translated=value.replace(key,tr);originals.set(node,{original:value,translated});node.nodeValue=translated;
  }
 }
+function scanSpecific(){
+ if(!enabled)return;
+ const action=route()==='actions';
+ const selectors=action?'relative-time,time,time-ago,[class*="duration"],[class*="Duration"],[class*="Timestamp"],[class*="timestamp"],[class*="runCount"],[class*="RunCount"]':'relative-time,time,time-ago,a[href$="/branches"],a[href$="/tags"]';
+ for(const el of document.querySelectorAll(selectors)){
+ if(el.closest(excluded))continue;
+ const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let node;
+ while((node=walker.nextNode())){
+ const value=node.nodeValue,key=value.trim();if(originals.get(node)?.translated===value)continue;
+ const tr=key==='Branches'?'dal':key==='Tags'?'etiket':translate(key);
+ if(!tr||tr===key)continue;
+ const translated=value.replace(key,tr);originals.set(node,{original:value,translated});node.nodeValue=translated;
+ }
+ }
+ const title=document.querySelector('title');if(action&&title?.firstChild&&title.textContent==='All workflows'){const node=title.firstChild;originals.set(node,{original:node.nodeValue,translated:'Tüm iş akışları'});node.nodeValue='Tüm iş akışları';}
+}
 function scanAttributes(){if(!enabled)return;for(const el of attrs.keys())if(!el.isConnected)attrs.delete(el);for(const el of document.querySelectorAll('input[placeholder="Search runs"], input[placeholder="Go to file"], button[aria-label="Go to file"], button[aria-label="Search"], input[placeholder="Type / to search"]')){translateAttribute(el,'placeholder');translateAttribute(el,'aria-label');}}
-function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{scan();scanExtra();scanAttributes();});}}
+function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{scanSpecific();scan();scanExtra();scanAttributes();});}}
 function restore(){for(const [node,entry] of originals)if(node.isConnected&&node.nodeValue===entry.translated)node.nodeValue=entry.original;originals.clear();for(const [el,entries] of attrs)for(const [name,e] of entries)if(el.isConnected&&el.getAttribute(name)===e.translated)el.setAttribute(name,e.original);attrs.clear();}
 browser.storage.local.get({enabled:true}).then(s=>{enabled=s.enabled;schedule();new MutationObserver(schedule).observe(document.documentElement,{subtree:true,childList:true,characterData:true});});
 browser.storage.onChanged.addListener((changes,area)=>{if(area!=='local'||!changes.enabled)return;enabled=changes.enabled.newValue!==false;if(enabled)schedule();else restore();});
