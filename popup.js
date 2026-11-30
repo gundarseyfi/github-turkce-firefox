@@ -1,0 +1,1 @@
+const toggle=document.getElementById("enabled"),status=document.getElementById("status");function render(){status.textContent=toggle.checked?"Türkçe etkin":"English etkin";}browser.storage.local.get({enabled:true}).then(s=>{toggle.checked=s.enabled;render();});toggle.addEventListener("change",async()=>{await browser.storage.local.set({enabled:toggle.checked});render();});
