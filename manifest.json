@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "GitHub Türkçe",
+  "version": "1.0.0",
+  "description": "GitHub için Türkçe dil paketi",
+  "permissions": [
+    "storage"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://github.com/*"
+      ],
+      "js": [
+        "translations.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "GitHub Türkçe",
+    "default_popup": "popup.html"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "github-turkce@local.extension",
+      "strict_min_version": "109.0"
+    }
+  }
+}
