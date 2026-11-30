@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GitHub Türkçe",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "GitHub için Türkçe dil paketi",
   "permissions": [
     "storage"
