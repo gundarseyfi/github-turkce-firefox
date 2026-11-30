@@ -50,7 +50,33 @@ function scanSpecific(){
  const title=document.querySelector('title');if(action&&title?.firstChild&&title.textContent==='All workflows'){const node=title.firstChild;originals.set(node,{original:node.nodeValue,translated:'Tüm iş akışları'});node.nodeValue='Tüm iş akışları';}
 }
 function scanAttributes(){if(!enabled)return;for(const el of attrs.keys())if(!el.isConnected)attrs.delete(el);for(const el of document.querySelectorAll('input[placeholder="Search runs"], input[placeholder="Go to file"], button[aria-label="Go to file"], button[aria-label="Search"], input[placeholder="Type / to search"]')){translateAttribute(el,'placeholder');translateAttribute(el,'aria-label');}}
-function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{scanSpecific();scan();scanExtra();scanAttributes();});}}
+
+const observedRoots=new WeakSet();
+const shadowObserver=new MutationObserver(schedule);
+function scanRelativeTimes(){
+ if(!enabled)return;
+ for(const host of document.querySelectorAll('relative-time,time-ago')){
+  const root=host.shadowRoot;
+  if(!root)continue;
+  if(!observedRoots.has(root)){observedRoots.add(root);shadowObserver.observe(root,{subtree:true,childList:true,characterData:true});}
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  let node;
+  while((node=walker.nextNode())){
+   const value=node.nodeValue,key=value.trim();
+   if(originals.get(node)?.translated===value)continue;
+   let tr=translate(key);
+   const rel=key.match(/^(\d+|a|an) (second|minute|hour|day|week|month|year)s? ago$/);
+   if(rel)tr=(/^\d+$/.test(rel[1])?rel[1]:'1')+' '+({second:'saniye',minute:'dakika',hour:'saat',day:'gün',week:'hafta',month:'ay',year:'yıl'}[rel[2]])+' önce';
+   if(key==='last week')tr='Geçen hafta';
+   if(key==='yesterday')tr='Dün';
+   if(!tr||tr===key)continue;
+   const translated=value.replace(key,tr);
+   originals.set(node,{original:value,translated});node.nodeValue=translated;
+  }
+ }
+}
+
+function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{scanSpecific();scan();scanExtra();scanAttributes();scanRelativeTimes();});}}
 function restore(){for(const [node,entry] of originals)if(node.isConnected&&node.nodeValue===entry.translated)node.nodeValue=entry.original;originals.clear();for(const [el,entries] of attrs)for(const [name,e] of entries)if(el.isConnected&&el.getAttribute(name)===e.translated)el.setAttribute(name,e.original);attrs.clear();}
 browser.storage.local.get({enabled:true}).then(s=>{enabled=s.enabled;schedule();new MutationObserver(schedule).observe(document.documentElement,{subtree:true,childList:true,characterData:true});});
 browser.storage.onChanged.addListener((changes,area)=>{if(area!=='local'||!changes.enabled)return;enabled=changes.enabled.newValue!==false;if(enabled)schedule();else restore();});
