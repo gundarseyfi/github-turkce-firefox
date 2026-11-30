@@ -190,7 +190,33 @@ function scanV110(){
  const title=document.querySelector('title');const node=title?.firstChild;if(node&&node.nodeType===Node.TEXT_NODE&&originals.get(node)?.translated!==node.nodeValue){const value=node.nodeValue;const translated=value.replace(/^(General|Issues|Pull requests|Create new workflow)(?=\s*(?:[·|–-]|$))/,s=>({'General':'Genel','Issues':'Sorunlar','Pull requests':'Birleştirme istekleri','Create new workflow':'Yeni iş akışı oluştur'})[s]);if(value!==translated){originals.set(node,{original:value,translated});node.nodeValue=translated;}}
 }
 
-function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{scanSpecific();scan();scanExtra();scanAttributes();scanRelativeTimes();scanActionMetadata();scanMenus();scanNewPages();scanGlobalSearch();scanV109();scanV110();});}}
+
+const v111Words={"No pull requests matched your search":"Aramanızla eşleşen birleştirme isteği bulunamadı","Try a different search query.":"Farklı bir arama sorgusu deneyin.","Learn more about searching and filtering pull requests.":"Birleştirme isteklerini arama ve filtreleme hakkında daha fazla bilgi edinin.","No workflows found":"İş akışı bulunamadı","There are no workflow runs yet.":"Henüz hiçbir iş akışı çalıştırılmadı.","Caches":"Önbellekler","Attestations":"Doğrulama belgeleri","Runners":"Çalıştırıcılar","Lockfile":"Kilit dosyası","Usage metrics":"Kullanım ölçümleri","Performance metrics":"Performans ölçümleri","Auto-refresh":"Otomatik yenileme","Every 10 seconds":"Her 10 saniyede","Every 30 seconds":"Her 30 saniyede","Every minute":"Her dakika","Every 5 minutes":"Her 5 dakikada","Off":"Kapalı","Refresh now":"Şimdi yenile","Filter by Workflow":"İş akışına göre filtrele","Filter by Event":"Olaya göre filtrele","Filter by Status":"Duruma göre filtrele","Filter by Branch":"Dala göre filtrele","Filter by Actor":"İşlemi yapana göre filtrele","Filter items":"Öğeleri filtrele","No items available":"Kullanılabilir öğe yok","Default":"Varsayılan","Action required":"İşlem gerekli","Cancelled":"İptal edildi","Completed":"Tamamlandı","Failure":"Başarısız","In progress":"Devam ediyor","Neutral":"Nötr","Queued":"Sırada","Skipped":"Atlandı","Stale":"Güncelliğini yitirmiş","Success":"Başarılı","Timed out":"Zaman aşımına uğradı","Waiting":"Bekliyor","Search":"Ara"};
+function scanV111(){
+ if(!enabled)return;
+ const section=location.pathname.split('/').filter(Boolean)[2];
+ if(!['actions','pulls'].includes(section))return;
+ const root=document.body;if(!root)return;
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
+ const statusKeys=new Set(['Action required','Cancelled','Completed','Failure','In progress','Neutral','Queued','Skipped','Stale','Success','Timed out','Waiting','Default','Off','Search']);
+ while((node=walker.nextNode())){
+  const el=node.parentElement;if(!el||el.closest(excluded)||el.closest('svg,script,style,[data-testid="issue-title"],[data-testid="pull-request-title"],[class*="IssueTitle"],[class*="issue-title"]'))continue;
+  const value=node.nodeValue,key=value.trim();if(!Object.hasOwn(v111Words,key)||originals.get(node)?.translated===value)continue;
+  if(statusKeys.has(key)&&!el.closest('button,[role="button"],[role="menu"],[role="menuitem"],[role="option"],[role="listbox"],[role="dialog"],[role="tooltip"],[role="checkbox"],[popover],tool-tip,[class*="ActionList"],[class*="SelectPanel"],[class*="Tooltip"],label'))continue;
+  if(el.closest('a')&&!['Learn more about searching and filtering pull requests.','Caches','Attestations','Runners','Lockfile','Usage metrics','Performance metrics'].includes(key))continue;
+  const translated=value.replace(key,v111Words[key]);originals.set(node,{original:value,translated});node.nodeValue=translated;
+ }
+ for(const el of document.querySelectorAll('[placeholder],[aria-label],[title],[data-tooltip-text]')){
+  if(el.closest('pre,code,textarea,[contenteditable],.markdown-body'))continue;
+  for(const name of ['placeholder','aria-label','title','data-tooltip-text']){
+   const value=el.getAttribute(name);if(!value||!Object.hasOwn(v111Words,value))continue;
+   let entries=attrs.get(el);if(!entries){entries=new Map();attrs.set(el,entries);}
+   entries.set(name,{original:value,translated:v111Words[value]});el.setAttribute(name,v111Words[value]);
+  }
+ }
+}
+
+function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{scanSpecific();scan();scanExtra();scanAttributes();scanRelativeTimes();scanActionMetadata();scanMenus();scanNewPages();scanGlobalSearch();scanV109();scanV110();scanV111();});}}
 function restore(){for(const [node,entry] of originals)if(node.isConnected&&node.nodeValue===entry.translated)node.nodeValue=entry.original;originals.clear();for(const [el,entries] of attrs)for(const [name,e] of entries)if(el.isConnected&&el.getAttribute(name)===e.translated)el.setAttribute(name,e.original);attrs.clear();}
 browser.storage.local.get({enabled:true}).then(s=>{enabled=s.enabled;schedule();new MutationObserver(schedule).observe(document.documentElement,{subtree:true,childList:true,characterData:true});});
 browser.storage.onChanged.addListener((changes,area)=>{if(area!=='local'||!changes.enabled)return;enabled=changes.enabled.newValue!==false;if(enabled)schedule();else restore();});
