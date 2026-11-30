@@ -97,7 +97,22 @@ function scanActionMetadata(){
  }
 }
 
-function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{scanSpecific();scan();scanExtra();scanAttributes();scanRelativeTimes();scanActionMetadata();});}}
+
+const menuWords={"Home":"Ana sayfa","Feed":"Akış","All issues":"Tüm sorunlar","All pull requests":"Tüm birleştirme istekleri","All repositories":"Tüm depolar","Projects":"Projeler","Discussions":"Tartışmalar","Explore":"Keşfet","Marketplace":"Uygulama mağazası","MCP registry":"MCP kayıt dizini","Top repositories":"Öne çıkan depolar","Set status":"Durum belirle","Profile":"Profil","Repositories":"Depolar","Stars":"Yıldızlar","Gists":"Kod parçacıkları","Organizations":"Kuruluşlar","Enterprises":"İşletmeler","Sponsors":"Sponsorlar","Settings":"Ayarlar","Copilot settings":"Copilot ayarları","Feature preview":"Özellik önizlemesi","Appearance":"Görünüm","Accessibility":"Erişilebilirlik","Try Enterprise":"Kurumsal sürümü deneyin","New":"Yeni","Free":"Ücretsiz","Sign out":"Oturumu kapat"};
+function scanMenus(){
+ if(!enabled)return;
+ for(const root of document.querySelectorAll('dialog,[role="dialog"],[role="menu"],[popover],.AppHeader-globalBar,.AppHeader-user')){
+  if(!/All repositories|Top repositories|Set status|Sign out|Tüm depolar|Öne çıkan depolar|Durum belirle|Oturumu kapat/.test(root.textContent))continue;
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
+  while((node=walker.nextNode())){
+   const el=node.parentElement;if(!el||el.closest(excluded)||el.closest('script,style,svg'))continue;
+   const value=node.nodeValue,key=value.trim();if(originals.get(node)?.translated===value||!Object.hasOwn(menuWords,key))continue;
+   const translated=value.replace(key,menuWords[key]);originals.set(node,{original:value,translated});node.nodeValue=translated;
+  }
+ }
+}
+
+function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{scanSpecific();scan();scanExtra();scanAttributes();scanRelativeTimes();scanActionMetadata();scanMenus();});}}
 function restore(){for(const [node,entry] of originals)if(node.isConnected&&node.nodeValue===entry.translated)node.nodeValue=entry.original;originals.clear();for(const [el,entries] of attrs)for(const [name,e] of entries)if(el.isConnected&&el.getAttribute(name)===e.translated)el.setAttribute(name,e.original);attrs.clear();}
 browser.storage.local.get({enabled:true}).then(s=>{enabled=s.enabled;schedule();new MutationObserver(schedule).observe(document.documentElement,{subtree:true,childList:true,characterData:true});});
 browser.storage.onChanged.addListener((changes,area)=>{if(area!=='local'||!changes.enabled)return;enabled=changes.enabled.newValue!==false;if(enabled)schedule();else restore();});
