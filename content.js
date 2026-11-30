@@ -81,7 +81,7 @@ function scanActionMetadata(){
  if(!enabled||route()!=='actions')return;
  const detail=/\/actions\/runs\/\d+\/?$/.test(location.pathname);
  function edit(node,fn){
-  if(node.nodeType!==Node.TEXT_NODE||!node.parentElement||node.parentElement.closest(excluded)||originals.get(node)?.translated===node.nodeValue)return;
+  if(!node||node.nodeType!==Node.TEXT_NODE||!node.parentElement||node.parentElement.closest(excluded)||originals.get(node)?.translated===node.nodeValue)return;
   const value=node.nodeValue,translated=fn(value);
   if(value!==translated){originals.set(node,{original:value,translated});node.nodeValue=translated;}
  }
@@ -112,7 +112,40 @@ function scanMenus(){
  }
 }
 
-function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{scanSpecific();scan();scanExtra();scanAttributes();scanRelativeTimes();scanActionMetadata();scanMenus();});}}
+
+const settingsWords={"General":"Genel","Access":"Erişim","Collaborators":"İş birliği yapanlar","Code, planning, and automation":"Kod, planlama ve otomasyon","Rulesets":"Kural kümeleri","Branches":"Dallar","dal":"Dallar","Tags":"Etiketler","Actions":"İş akışları","Webhooks":"Web kancaları","Planning":"Planlama","Environments":"Ortamlar","Pages":"Sayfalar","Security and quality":"Güvenlik ve kalite","Advanced Security":"Gelişmiş güvenlik","Deploy keys":"Dağıtım anahtarları","Secrets and variables":"Gizli bilgiler ve değişkenler","Integrations":"Entegrasyonlar","GitHub Apps":"GitHub uygulamaları","Repository name":"Depo adı","Rename":"Yeniden adlandır","Template repository":"Şablon depo","Template repositories let users generate new repositories with the same directory structure and files.":"Şablon depolar, kullanıcıların aynı dizin yapısı ve dosyalarla yeni depolar oluşturmasını sağlar.","Learn more about template repositories.":"Şablon depolar hakkında daha fazla bilgi edinin.","Default branch":"Varsayılan dal","The default branch is considered the “base” branch in your repository, against which all pull requests and code commits are automatically made, unless you specify a different branch.":"Varsayılan dal, başka bir dal belirtmediğiniz sürece birleştirme isteklerinin ve kod değişikliklerinin temel aldığı daldır.","Releases":"Sürümler","Enable release immutability":"Sürüm değişmezliğini etkinleştir","Disallow assets and tags from being modified once a release is published.":"Sürüm yayımlandıktan sonra dosyaların ve etiketlerin değiştirilmesini engelle.","Features":"Özellikler","Wikis":"Wiki sayfaları","Wikis host documentation for your repository.":"Wiki sayfaları deponuzun belgelerini barındırır.","Upgrade or make this repository public to enable Wikis":"Wiki sayfalarını etkinleştirmek için planınızı yükseltin veya deponuzu herkese açık yapın","Upgrade":"Yükselt","Learn more about wikis":"Wiki sayfaları hakkında daha fazla bilgi"};
+const pullWords={"Pull requests":"Birleştirme istekleri","All pull requests":"Tüm birleştirme istekleri","New pull request":"Yeni birleştirme isteği","Authored by me":"Oluşturduklarım","Assigned to me":"Bana atananlar","Involves me":"Dahil olduklarım","Review requests":"İnceleme istekleri","Milestones":"Kilometre taşları","Labels":"Etiketler","Stacks":"Yığınlar","Open":"Açık","Closed":"Kapalı","Author":"Yazar","Label":"Etiket","Projects":"Projeler","Reviews":"İncelemeler","Assignee":"Atanan kişi","Newest":"En yeni","Feedback":"Geri bildirim","Collapse sidebar":"Kenar çubuğunu daralt"};
+function scanNewPages(){
+ if(!enabled)return;
+ const section=location.pathname.split('/').filter(Boolean)[2];
+ const words=section==='settings'?settingsWords:section==='pulls'?pullWords:null;
+ if(!words)return;
+ const selectors=section==='settings'?'main h1,main h2,main h3,main h4,main label,main button,main p,main a,main summary,main .note,main .form-group dt,nav a,nav button,nav h2,nav h3,[role="navigation"] a,[role="navigation"] button,.Layout-sidebar a,.Layout-sidebar h2,.Layout-sidebar h3':'main h1,main h2,main button,main [role="button"],main [role="tab"],main a[href$="/pulls"],main a[href*="/pulls?"],main a[href$="/compare"],main a[href*="/compare/"],nav a,nav button,aside a,aside button,[class*="ActionList"] a,[class*="ActionList"] button';
+ for(const el of document.querySelectorAll(selectors)){
+ if(el.closest(excluded))continue;
+ const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let node;
+ while((node=walker.nextNode())){
+ if(!node.parentElement||node.parentElement.closest(excluded)||node.parentElement.closest('svg,script,style,[data-testid="issue-title"]'))continue;
+ const value=node.nodeValue,key=value.trim();
+ if(originals.get(node)?.translated===value||!Object.hasOwn(words,key))continue;
+ const translated=value.replace(key,words[key]);originals.set(node,{original:value,translated});node.nodeValue=translated;
+ }
+ }
+}
+function scanGlobalSearch(){
+ if(!enabled)return;
+ for(const el of document.querySelectorAll('button, [role="button"]')){
+ if(!/^\s*Type\s*\/\s*to search\s*$/.test(el.textContent))continue;
+ const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let node;
+ while((node=walker.nextNode())){
+ const value=node.nodeValue;
+ const translated=value.replace(/\bType\b/,'Aramak için').replace(/\bto search\b/,'tuşuna basın');
+ if(value!==translated){originals.set(node,{original:value,translated});node.nodeValue=translated;}
+ }
+ }
+}
+
+function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{scanSpecific();scan();scanExtra();scanAttributes();scanRelativeTimes();scanActionMetadata();scanMenus();scanNewPages();scanGlobalSearch();});}}
 function restore(){for(const [node,entry] of originals)if(node.isConnected&&node.nodeValue===entry.translated)node.nodeValue=entry.original;originals.clear();for(const [el,entries] of attrs)for(const [name,e] of entries)if(el.isConnected&&el.getAttribute(name)===e.translated)el.setAttribute(name,e.original);attrs.clear();}
 browser.storage.local.get({enabled:true}).then(s=>{enabled=s.enabled;schedule();new MutationObserver(schedule).observe(document.documentElement,{subtree:true,childList:true,characterData:true});});
 browser.storage.onChanged.addListener((changes,area)=>{if(area!=='local'||!changes.enabled)return;enabled=changes.enabled.newValue!==false;if(enabled)schedule();else restore();});
