@@ -76,7 +76,28 @@ function scanRelativeTimes(){
  }
 }
 
-function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{scanSpecific();scan();scanExtra();scanAttributes();scanRelativeTimes();});}}
+
+function scanActionMetadata(){
+ if(!enabled||route()!=='actions')return;
+ const detail=/\/actions\/runs\/\d+\/?$/.test(location.pathname);
+ function edit(node,fn){
+  if(node.nodeType!==Node.TEXT_NODE||!node.parentElement||node.parentElement.closest(excluded)||originals.get(node)?.translated===node.nodeValue)return;
+  const value=node.nodeValue,translated=fn(value);
+  if(value!==translated){originals.set(node,{original:value,translated});node.nodeValue=translated;}
+ }
+ for(const a of document.querySelectorAll('a[href*="/commit/"]')){
+  if(!/\/commit\/[0-9a-f]+\/?$/i.test(a.pathname))continue;
+  edit(a.previousSibling||a, v=>v.replace(/\bCommit\s*$/, 'Değişiklik kaydı '));
+  edit(a.nextSibling||a,v=>v.replace(/^\s*pushed by\s*$/,' Gönderen '));
+  if(detail)edit(a.previousSibling||a,v=>v.replace(/\bpushed\s*$/,'gönderdi '));
+ }
+ for(const el of document.querySelectorAll('.AppHeader-globalBar button,.AppHeader-globalBar [role="button"],#global-search-button')){
+  const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let node;
+  while((node=walker.nextNode()))edit(node,v=>v.replace(/^\s*Type\s*$/,'Aramak için ').replace(/^\s*to search\s*$/,' tuşuna basın').replace(/Type\s*\/\s*to search/,'Aramak için / tuşuna basın'));
+ }
+}
+
+function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{scanSpecific();scan();scanExtra();scanAttributes();scanRelativeTimes();scanActionMetadata();});}}
 function restore(){for(const [node,entry] of originals)if(node.isConnected&&node.nodeValue===entry.translated)node.nodeValue=entry.original;originals.clear();for(const [el,entries] of attrs)for(const [name,e] of entries)if(el.isConnected&&el.getAttribute(name)===e.translated)el.setAttribute(name,e.original);attrs.clear();}
 browser.storage.local.get({enabled:true}).then(s=>{enabled=s.enabled;schedule();new MutationObserver(schedule).observe(document.documentElement,{subtree:true,childList:true,characterData:true});});
 browser.storage.onChanged.addListener((changes,area)=>{if(area!=='local'||!changes.enabled)return;enabled=changes.enabled.newValue!==false;if(enabled)schedule();else restore();});
