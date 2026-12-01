@@ -252,7 +252,50 @@ function scanV112(){
  }
 }
 
-function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{scanSpecific();scan();scanExtra();scanAttributes();scanRelativeTimes();scanActionMetadata();scanMenus();scanNewPages();scanGlobalSearch();scanV109();scanV110();scanV111();scanV112();});}}
+
+const v113Words={"Pin":"Sabitle","Languages":"Programlama dilleri","MIT license":"MIT lisansı","Edit file":"Dosyayı düzenle","Switch branches/tags":"Dal/etiket değiştir","Find or create a branch...":"Dal bul veya oluştur...","default":"varsayılan","View all branches":"Tüm dalları görüntüle","Participating and @mentions":"Katılım ve @bahsetmeler","Only receive notifications from this repository when participating or @mentioned.":"Yalnızca katıldığınızda veya sizden bahsedildiğinde bu depodan bildirim alın.","All Activity":"Tüm etkinlikler","Notified of all notifications on this repository.":"Bu depodaki tüm bildirimleri alın.","Ignore":"Yok say","Never be notified.":"Hiçbir bildirim alma.","Custom":"Özel","Select events you want to be notified of in addition to participating and @mentions.":"Katılım ve @bahsetmelere ek olarak bildirim almak istediğiniz olayları seçin.","Lists":"Listeler","Add this repository to one or more lists":"Bu depoyu bir veya daha fazla listeye ekleyin","Filter lists":"Listeleri filtrele","No lists yet":"Henüz liste yok","Create a list to organize your starred repositories.":"Yıldızladığınız depoları düzenlemek için bir liste oluşturun.","Create list":"Liste oluştur","Edit repository details":"Depo ayrıntılarını düzenle","Description":"Açıklama","Website":"Web sitesi","Enter a valid URL":"Geçerli bir URL girin","Topics":"Konular","Add topics":"Konu ekle","Include in the home page":"Ana sayfada göster","Deployments":"Dağıtımlar","Local":"Yerel","Clone":"Klonla","Clone using the web URL.":"Web adresini kullanarak klonlayın.","Open in GitHub Copilot app":"GitHub Copilot uygulamasında aç","Open with GitHub Desktop":"GitHub Desktop ile aç","Your workspaces in the cloud":"Buluttaki çalışma alanlarınız","No codespaces":"Codespaces çalışma alanı yok","You don't have any codespaces with this repository checked out":"Bu deponun açıldığı herhangi bir Codespaces çalışma alanınız yok.","Learn more about codespaces...":"Codespaces hakkında daha fazla bilgi edinin...","Activity":"Etkinlik","All branches":"Tüm dallar","All activity":"Tüm etkinlikler","All users":"Tüm kullanıcılar","All time":"Tüm zamanlar","Showing most recent first":"En yeniler önce gösteriliyor","Switch branches":"Dal değiştir","Find a branch...":"Dal bul...","View activity for all branches":"Tüm dalların etkinliklerini görüntüle","Direct pushes":"Doğrudan göndermeler","Pull request merges":"Birleştirme isteklerinin birleştirilmesi","Merge queue merges":"Birleştirme kuyruğu işlemleri","Force pushes":"Zorla göndermeler","Branch creations":"Dal oluşturma işlemleri","Branch deletions":"Dal silme işlemleri","Find a user...":"Kullanıcı bul...","View activity for all users":"Tüm kullanıcıların etkinliklerini görüntüle","Last 24 hours":"Son 24 saat","Last week":"Son hafta","Last month":"Son ay","Last quarter":"Son 3 ay","Last year":"Son yıl","More activity actions":"Diğer etkinlik işlemleri","Share feedback about this page":"Bu sayfa hakkında geri bildirim gönder","Previous":"Önceki","Next":"Sonraki","Terms":"Kullanım koşulları","Privacy":"Gizlilik","Security":"Güvenlik","Status":"Sistem durumu","Community":"Topluluk","Docs":"Belgeler","Contact":"İletişim","Manage cookies":"Çerezleri yönet","Do not share my personal information":"Kişisel bilgilerimi paylaşmayın"};
+function v113Translate(k){
+ if(Object.hasOwn(v113Words,k))return v113Words[k];
+ let m;
+ if(m=k.match(/^Pin (.+) to your profile$/))return m[1]+' deposunu profilinize sabitleyin';
+ if(m=k.match(/^You own (.+) and are not a member of any organizations$/))return m[1]+' deposunun sahibisiniz ve herhangi bir kuruluşun üyesi değilsiniz';
+ if(m=k.match(/^(\d+) characters? remaining$/))return m[1]+' karakter kaldı';
+ if(m=k.match(/^Create codespace on (.+)$/))return m[1]+' dalında çalışma alanı oluştur';
+ if(m=k.match(/^Codespace usage for this repository is paid for by (.+?)(\.)?$/))return 'Bu deponun Codespaces kullanım ücreti '+m[1]+' tarafından karşılanmaktadır.';
+ if(m=k.match(/^pushed (\d+) commits? to$/))return m[1]+' değişiklik kaydı gönderdi:';
+ if(m=k.match(/^(\d+) (seconds?|minutes?|hours?|days?|weeks?|months?|years?) ago$/))return m[1]+' '+({second:'saniye',minute:'dakika',hour:'saat',day:'gün',week:'hafta',month:'ay',year:'yıl'}[m[2].replace(/s$/,'')])+' önce';
+}
+function scanV113(){
+ if(!enabled||!document.body)return;
+ const parts=location.pathname.split('/').filter(Boolean);
+ const activity=parts.length===3&&parts[2]==='activity';
+ const home=parts.length===2||parts[2]==='tree';
+ const ui='button,summary,[role="button"],[role="tab"],[role="menu"],[role="menuitem"],[role="option"],[role="dialog"],[role="listbox"],[role="tooltip"],tool-tip,dialog,[popover],details-menu,action-menu,[class*="ActionList"],[class*="SelectMenu"],[class*="Popover"],[class*="Tooltip"],[class*="Overlay"],.Layout-sidebar,.BorderGrid,footer,[role="contentinfo"]';
+ const skip=excluded+',svg,script,style,a[href*="/commit/"],a[href*="/blob/"],a[href*="/tree/"],[data-testid="commit-title"],[class*="commitTitle"],[class*="CommitTitle"]';
+ const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let node;
+ while((node=walker.nextNode())){
+  const el=node.parentElement;if(!el||el.closest(skip))continue;
+  const value=node.nodeValue,key=value.trim().replace(/\s+/g,' ');if(originals.get(node)?.translated===value)continue;
+  const footer=el.closest('footer,[role="contentinfo"]');
+  if(!footer&&!home&&!activity)continue;
+  if(!footer&&!el.closest(ui)&&!(activity&&(el.closest('h1,h2,relative-time,time,[class*="Pagination"]')||/^pushed \d+ commits? to$/.test(key)||/^\d+ \w+ ago$/.test(key)||key==='Share feedback about this page')))continue;
+  if(el.closest('a')&&el.closest('a').getAttribute('href')?.match(/^\/[^/]+\/?$/)&&!footer)continue;
+  const tr=v113Translate(key);if(!tr||tr===key)continue;
+  const translated=value.replace(value.trim(),tr);originals.set(node,{original:value,translated});node.nodeValue=translated;
+ }
+ if(!home&&!activity)return;
+ for(const el of document.querySelectorAll('[placeholder],[aria-label],[title],[data-tooltip-text]')){
+  if(el.closest('pre,code,textarea,[contenteditable],.markdown-body'))continue;
+  for(const name of ['placeholder','aria-label','title','data-tooltip-text']){
+   const value=el.getAttribute(name);if(!value)continue;
+   const tr=v113Translate(value.trim());if(!tr||tr===value)continue;
+   let entries=attrs.get(el);if(!entries){entries=new Map();attrs.set(el,entries);}
+   entries.set(name,{original:value,translated:tr});el.setAttribute(name,tr);
+  }
+ }
+}
+
+function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{scanSpecific();scan();scanExtra();scanAttributes();scanRelativeTimes();scanActionMetadata();scanMenus();scanNewPages();scanGlobalSearch();scanV109();scanV110();scanV111();scanV112();scanV113();});}}
 function restore(){for(const [node,entry] of originals)if(node.isConnected&&node.nodeValue===entry.translated)node.nodeValue=entry.original;originals.clear();for(const [el,entries] of attrs)for(const [name,e] of entries)if(el.isConnected&&el.getAttribute(name)===e.translated)el.setAttribute(name,e.original);attrs.clear();}
 browser.storage.local.get({enabled:true}).then(s=>{enabled=s.enabled;schedule();new MutationObserver(schedule).observe(document.documentElement,{subtree:true,childList:true,characterData:true});});
 browser.storage.onChanged.addListener((changes,area)=>{if(area!=='local'||!changes.enabled)return;enabled=changes.enabled.newValue!==false;if(enabled)schedule();else restore();});
