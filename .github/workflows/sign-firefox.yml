@@ -8,7 +8,7 @@ on:
       - manifest.json
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: firefox-signing
@@ -26,16 +26,31 @@ jobs:
       - name: Install web-ext
         run: npm install --global web-ext@8
       - name: Validate extension
-        run: web-ext lint --source-dir . --ignore-files 'README*' 'LICENSE*' '.github/**' '*.xpi' '*.zip'
+        run: web-ext lint --source-dir . --ignore-files 'README*' 'LICENSE*' '.github/**' '*.xpi' '*.zip' 'updates.json'
       - name: Sign with Mozilla
         env:
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
           WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
-          web-ext sign --channel unlisted --source-dir . --artifacts-dir /tmp/signed-xpi --ignore-files 'README*' 'LICENSE*' '.github/**' '*.xpi' '*.zip' --timeout 3000000
+          web-ext sign --channel unlisted --source-dir . --artifacts-dir /tmp/signed-xpi --ignore-files 'README*' 'LICENSE*' '.github/**' '*.xpi' '*.zip' 'updates.json' --timeout 3000000
       - name: Upload signed XPI
         uses: actions/upload-artifact@v4
         with:
           name: GitHub-Turkce-imzali-XPI
           path: /tmp/signed-xpi/*.xpi
           if-no-files-found: error
+      - name: Publish signed release and update manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./manifest.json').version")
+          tag="v$version"
+          cp /tmp/signed-xpi/*.xpi /tmp/github-turkce.xpi
+          gh release create "$tag" /tmp/github-turkce.xpi --target "$GITHUB_SHA" --title "GitHub Türkçe $version" --notes "Mozilla imzalı Firefox eklentisi"
+          VERSION="$version" node -e 'const fs=require("fs"); const m=require("./manifest.json"); const v=process.env.VERSION; fs.writeFileSync("updates.json",JSON.stringify({addons:{[m.browser_specific_settings.gecko.id]:{updates:[{version:v,update_link:"https://github.com/"+process.env.GITHUB_REPOSITORY+"/releases/download/v"+v+"/github-turkce.xpi"}]}}},null,2)+"\n")'
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add updates.json
+          git commit -m "Publish Firefox update $version"
+          git push origin HEAD:main
