@@ -1,0 +1,41 @@
+name: Firefox XPI imzala
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - manifest.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firefox-signing
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install web-ext
+        run: npm install --global web-ext@8
+      - name: Validate extension
+        run: web-ext lint --source-dir . --ignore-files 'README*' 'LICENSE*' '.github/**' '*.xpi' '*.zip'
+      - name: Sign with Mozilla
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          web-ext sign --channel unlisted --source-dir . --artifacts-dir /tmp/signed-xpi --ignore-files 'README*' 'LICENSE*' '.github/**' '*.xpi' '*.zip' --timeout 3000000
+      - name: Upload signed XPI
+        uses: actions/upload-artifact@v4
+        with:
+          name: GitHub-Turkce-imzali-XPI
+          path: /tmp/signed-xpi/*.xpi
+          if-no-files-found: error
