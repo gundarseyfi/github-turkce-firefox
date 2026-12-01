@@ -26,7 +26,7 @@ jobs:
       - name: Install web-ext
         run: npm install --global web-ext@8
       - name: Validate extension
-        run: web-ext lint --source-dir . --ignore-files 'README*' 'LICENSE*' '.github/**' '*.xpi' '*.zip' 'updates.json'
+        run: web-ext lint --self-hosted --source-dir . --ignore-files 'README*' 'LICENSE*' '.github/**' '*.xpi' '*.zip' 'updates.json'
       - name: Sign with Mozilla
         env:
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
